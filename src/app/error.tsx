@@ -9,7 +9,7 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
       <Alert variant="destructive">
         <AlertTitle>This page could not load</AlertTitle>
         <AlertDescription>
-          Check that the database is running, then try again.
+          Something went wrong on our side. Try again in a moment. If it keeps happening, contact your administrator.
           <Button variant="outline" size="sm" className="mt-3" onClick={() => retry()}>Try again</Button>
         </AlertDescription>
       </Alert>

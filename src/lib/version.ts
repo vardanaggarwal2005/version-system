@@ -53,7 +53,7 @@ export function createLock(db: Db): Lock {
   };
 }
 
-export type SaveResult = { result: "success" | "failed" | "unknown" | "stale" | "unchanged"; message: string; warning?: boolean };
+export type SaveResult = { result: "success" | "failed" | "unknown" | "stale" | "unchanged"; title: string; message: string; warning?: boolean };
 
 export const showValue = (v: string | boolean) => (typeof v === "boolean" ? (v ? "On" : "Off") : v);
 
@@ -64,7 +64,8 @@ export function rebase(draft: VersionInput, oldBase: VersionInput, newBase: Vers
 type Api = { get(): Promise<VersionRecord[]>; put(platform: Platform, input: VersionInput): Promise<void> };
 type Request = { platform: Platform; input: VersionInput; expectedUpdatedAt: string | null; email: string };
 
-const stale: SaveResult = { result: "stale", message: "Someone else changed these values. Check the latest ones and save again." };
+const stale: SaveResult = { result: "stale", title: "Someone else changed these values", message: "Review the latest values, then publish again." };
+const busy: SaveResult = { result: "stale", title: "Another update is in progress", message: "Wait a few seconds, then publish again." };
 
 export async function saveVersion(
   request: Request,
@@ -78,7 +79,7 @@ export async function saveVersion(
     const current = await read();
     if ((current?.updated_at ?? null) !== expectedUpdatedAt) return stale;
     const before = current ? pickInput(current) : null;
-    if (before && same(before, input)) return { result: "unchanged", message: "Nothing to save: the values are the same." };
+    if (before && same(before, input)) return { result: "unchanged", title: "Nothing to publish", message: "These values are already live." };
 
     let putError: UpstreamError | null = null;
     try {
@@ -124,17 +125,32 @@ export async function saveVersion(
       result = "failed";
       error = "The server accepted the request but the values did not change";
     }
-    let message = error ?? "Saved. The new values are live.";
+    let title = "Update was not published";
+    let message = error ?? "";
+    if (result === "success") {
+      title = warning ? "Published, but check the popup" : "Published successfully";
+      message = warning
+        ? `The update popup is still ${after?.is_active ? "on" : "off"}. Contact your backend team.`
+        : "App users can now see the new values.";
+    } else if (result === "unknown") {
+      title = "Could not confirm the update";
+      message = "Check the live values and the audit log before trying again.";
+    } else if (putError?.status === 403) {
+      title = "You are not authorized";
+      message = "Your account does not have permission to publish updates. Contact your administrator.";
+    } else if (!putError) {
+      message = "The server accepted the request, but the values did not change. Contact your backend team.";
+    }
     const entry = { email, platform, before, after: input, result, error };
     try {
       await audit.add(entry);
     } catch (e) {
       console.error("Audit write failed", JSON.stringify(entry), e);
-      message += " This change could not be written to the audit log. Tell your administrator.";
+      message += " It could not be recorded in the audit log, so tell your administrator.";
       warning = true;
     }
-    return { result, message, warning };
+    return { result, title, message, warning };
   });
 
-  return outcome === "busy" ? stale : outcome;
+  return outcome === "busy" ? busy : outcome;
 }

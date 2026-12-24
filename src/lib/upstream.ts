@@ -12,7 +12,7 @@ export type Tokens = { accessToken: string; refreshToken: string | null };
 
 /** "unreachable" means we do not know whether the server acted on the request. */
 export class UpstreamError extends Error {
-  constructor(readonly kind: "unauthorized" | "rejected" | "unreachable", message: string) {
+  constructor(readonly kind: "unauthorized" | "rejected" | "unreachable", message: string, readonly status?: number) {
     super(message);
     this.name = "UpstreamError";
   }
@@ -66,10 +66,10 @@ export function createUpstream(baseUrl: string, fetchFn: typeof fetch = fetch, l
     if (!res.ok || (json.status && json.status !== "success")) {
       // Version calls carry no secrets, so their refusals can be shown in full. Sign-in replies never are.
       const version = path.startsWith("/app-settings/");
-      if (!version) throw new UpstreamError("rejected", message ?? `The API refused the request (${res.status})`);
+      if (!version) throw new UpstreamError("rejected", message ?? `The API refused the request (${res.status})`, res.status);
       const raw = JSON.stringify(json);
       log(`${method} ${url} refused: ${raw}`);
-      throw new UpstreamError("rejected", `The API refused the request (${res.status}): ${message ?? raw.slice(0, 300)}`);
+      throw new UpstreamError("rejected", `The API refused the request (${res.status}): ${message ?? raw.slice(0, 300)}`, res.status);
     }
     return json;
   }

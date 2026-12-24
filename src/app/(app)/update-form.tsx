@@ -73,7 +73,7 @@ function Fields({ platform, readOnly, record, draft, onDraft, onPlatform }: Fiel
     const changes = FIELDS.filter(([k]) => parsed.data[k] !== before[k] || (!record && k === "is_active")).map(
       ([k, label]) => [label, record ? showValue(before[k]) : "", showValue(parsed.data[k])] as const,
     );
-    if (changes.length === 0) return void toast.info("Nothing to save: the values are the same.");
+    if (changes.length === 0) return void toast.info("Nothing to publish", { description: "These values are already live." });
     setConfirm({ input: parsed.data, changes });
   }
 
@@ -84,11 +84,11 @@ function Fields({ platform, readOnly, record, draft, onDraft, onPlatform }: Fiel
         const outcome = await saveAction({ platform, input: confirm.input, expectedUpdatedAt: record?.updated_at ?? null });
         if (outcome.result === "success") onDraft(undefined);
         const notify = outcome.result === "failed" ? toast.error : outcome.result === "success" && !outcome.warning ? toast.success : toast.warning;
-        notify(outcome.message, { duration: notify === toast.success ? 4000 : 10000 });
+        notify(outcome.title, { description: outcome.message, duration: notify === toast.success ? 4000 : 10000 });
       } catch (e) {
         // A redirect to sign-in also arrives here and must keep going.
         if ((e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw e;
-        toast.error("The connection dropped. Check the audit log before saving again.");
+        toast.error("Connection lost", { description: "Check the audit log before publishing again.", duration: 10000 });
       }
       setConfirm(null);
       router.refresh();

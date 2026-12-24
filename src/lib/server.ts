@@ -3,11 +3,11 @@ import type { Db } from "mongodb";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAudit } from "./audit";
-import { AuthError, createAuth } from "./auth";
+import { createAuth } from "./auth";
 import { openDb } from "./db";
 import { parseEnv } from "./env";
 import { createSessions, SESSION_SECONDS } from "./session";
-import { createUpstream, UpstreamError } from "./upstream";
+import { createUpstream } from "./upstream";
 import { createLock } from "./version";
 
 export const SESSION_COOKIE = "vd_session";
@@ -46,10 +46,4 @@ export async function currentSession() {
 
 export async function requireSession() {
   return (await currentSession()) ?? redirect("/login");
-}
-
-export function friendly(e: unknown) {
-  if (e instanceof AuthError || e instanceof UpstreamError) return e.message;
-  console.error(e);
-  return "Something went wrong. Try again.";
 }

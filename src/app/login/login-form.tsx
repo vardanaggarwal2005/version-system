@@ -1,23 +1,31 @@
 "use client";
 
+import { ShieldAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
+import type { LoginProblem } from "@/lib/login-problem";
 import { requestOtpAction, verifyOtpAction } from "./actions";
+
+const TONES = {
+  error: { Icon: ShieldAlertIcon, style: "border-red-200 bg-red-50 text-red-800 *:data-[slot=alert-description]:text-red-800/90" },
+  warning: { Icon: TriangleAlertIcon, style: "border-amber-300 bg-amber-50 text-amber-900 *:data-[slot=alert-description]:text-amber-900/90" },
+};
 
 export function LoginForm() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<LoginProblem | null>(null);
+  const tone = error && TONES[error.tone];
   const [pending, start] = useTransition();
 
   const send = () =>
     start(async () => {
-      setError("");
+      setError(null);
       const result = await requestOtpAction(email);
       if ("error" in result) return setError(result.error);
       setOtp("");
@@ -26,7 +34,7 @@ export function LoginForm() {
 
   const verify = () =>
     start(async () => {
-      setError("");
+      setError(null);
       const result = await verifyOtpAction(otp);
       if (result?.error) {
         setError(result.error);
@@ -38,9 +46,11 @@ export function LoginForm() {
 
   return (
     <div className="grid gap-3">
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+      {error && tone && (
+        <Alert className={`gap-y-1 rounded-xl px-3 py-2.5 ${tone.style}`}>
+          <tone.Icon aria-hidden />
+          <AlertTitle className="font-semibold">{error.title}</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
       {sentTo === null ? (
@@ -63,7 +73,7 @@ export function LoginForm() {
           </div>
           <Button type="submit" size="lg" className="h-11" disabled={pending || otp.length < 6}>{pending ? "Please wait…" : "Sign in"}</Button>
           <div className="flex justify-between">
-            <Button type="button" variant="link" className="px-0" onClick={() => { setSentTo(null); setError(""); }}>Change email</Button>
+            <Button type="button" variant="link" className="px-0" onClick={() => { setSentTo(null); setError(null); }}>Change email</Button>
             <Button type="button" variant="link" className="px-0" disabled={pending} onClick={send}>Resend code</Button>
           </div>
         </form>

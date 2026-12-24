@@ -12,6 +12,7 @@ const messages = {
   bad_otp: "That code did not work. Check it or request a new one.",
   signed_out: "Your sign-in expired. Please sign in again.",
   no_challenge: "That code has expired. Request a new one.",
+  wrong_account: "That code belongs to a different account.",
 };
 
 export class AuthError extends Error {
@@ -80,7 +81,7 @@ export function createAuth(deps: { db: Db; upstream: Upstream; allowedEmails: st
       try {
         const tokens = await upstream.otpLogin(email, otp, challenge.otpVerifyToken, challenge.deviceId);
         const owner = tokenEmail(tokens.accessToken);
-        if (owner && owner !== email) throw new AuthError("bad_otp", "That code belongs to a different account.");
+        if (owner && owner !== email) throw new AuthError("wrong_account");
         await challenges.deleteOne({ _id: challengeId });
         return await sessions.create(email, tokens, challenge.deviceId);
       } catch (e) {

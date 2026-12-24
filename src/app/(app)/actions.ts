@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError } from "@/lib/auth";
-import { friendly, getDeps, requireSession, SESSION_COOKIE } from "@/lib/server";
+import { versionProblem } from "@/lib/problem";
+import { getDeps, requireSession, SESSION_COOKIE } from "@/lib/server";
 import { saveVersion, versionSchema, type SaveResult } from "@/lib/version";
 
 const requestSchema = z.object({
@@ -16,7 +17,7 @@ const requestSchema = z.object({
 export async function saveAction(raw: unknown): Promise<SaveResult> {
   const session = await requireSession();
   const request = requestSchema.safeParse(raw);
-  if (!request.success) return { result: "failed", message: request.error.issues[0].message };
+  if (!request.success) return { result: "failed", title: "Check the form", message: request.error.issues[0].message };
   let signedOut = false;
   try {
     const { auth, upstream, audit, lock } = await getDeps();
@@ -32,7 +33,7 @@ export async function saveAction(raw: unknown): Promise<SaveResult> {
     );
   } catch (e) {
     signedOut = e instanceof AuthError && e.code === "signed_out";
-    if (!signedOut) return { result: "failed", message: friendly(e) };
+    if (!signedOut) return { result: "failed", ...versionProblem(e) };
   }
   redirect("/login");
 }
